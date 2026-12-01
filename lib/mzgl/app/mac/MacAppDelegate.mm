@@ -99,8 +99,17 @@ bool hasTransparentTitleBar = true;
 - (NSRect)setupWindow {
 	NSScreen *screen = [self targetScreen];
 
+	// g.width/g.height arrive in pixels at the default (retina) pixelScale, so
+	// turn them into points with that, then switch to the real backing scale of
+	// the screen the window opens on. Nothing resizes the window at launch, so
+	// if this stayed at 2 on a 1x display the UI would be laid out at twice the
+	// framebuffer size and every click would land at half its position.
 	float w = app->g.width / app->g.pixelScale;
 	float h = app->g.height / app->g.pixelScale;
+
+	app->g.pixelScale = screen.backingScaleFactor;
+	app->g.width	  = w * app->g.pixelScale;
+	app->g.height	  = h * app->g.pixelScale;
 
 	if (h > screen.visibleFrame.size.height * 0.9) {
 		h			  = screen.visibleFrame.size.height * 0.9;
@@ -176,6 +185,15 @@ bool hasTransparentTitleBar = true;
 											 selector:@selector(screenDidChange:)
 												 name:NSWindowDidChangeBackingPropertiesNotification
 											   object:window];
+
+	// cascadeTopLeftFromPoint: and the centring above can move the window to a
+	// screen other than the one setupWindow sized it for (it goes through the
+	// main screen before landing on a --screen target), and that move happens
+	// before the observers above exist. Re-sync with the scale it has now.
+	if (app->g.pixelScale != (float) window.backingScaleFactor) {
+		[self screenDidChange:[NSNotification notificationWithName:NSWindowDidChangeScreenNotification
+															object:window]];
+	}
 
 	// When driving the app over the test server, force a draw every frame even
 	// when the window is occluded/backgrounded. MTKView normally pauses drawing
