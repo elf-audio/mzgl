@@ -172,13 +172,6 @@ void OpenGLAPI::maskOn(const Rectf &r) {
 	GetError();
 	glEnable(GL_SCISSOR_TEST);
 	GetError();
-#if MZGL_MAC
-	if (g.pixelScale == 1.f) {
-		glScissor(r.x * 0.5f, (g.height - (r.bottom())) * 0.5f, r.width * 0.5f, r.height * 0.5f);
-		GetError();
-		return;
-	}
-#endif
 	glScissor(r.x, g.height - (r.bottom()), r.width, r.height);
 	GetError();
 }

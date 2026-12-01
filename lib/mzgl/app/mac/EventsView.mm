@@ -743,8 +743,12 @@ static NSURL *makePromisedFilesDir() {
 - (void)windowDidBecomeKey:(NSNotification *)notification {
 	NSWindow *window = notification.object;
 	Graphics &g		 = eventDispatcher->app->g;
-	g.pixelScale	 = window.screen.backingScaleFactor;
-	// Log::e() << "Pixel scale being set for first time: " << g.pixelScale;
+	// Never change pixelScale on its own: g.width/g.height are in pixels at that
+	// scale, and mouse events are converted with the window's backing scale. If
+	// they disagree, recompute the whole size the way a resize does.
+	if (g.pixelScale != (float) window.backingScaleFactor) {
+		[super windowResized:notification];
+	}
 }
 
 - (void)windowWillClose:(NSNotification *)notification {
@@ -764,6 +768,14 @@ static NSURL *makePromisedFilesDir() {
 	[super windowResized:notification];
 }
 - (void)windowDidExitFullScreen:(NSNotification *)notification {
+	[super windowResized:notification];
+}
+// a resize that isn't a drag (zoom, window managers, accessibility, setFrame:)
+// never reaches windowDidEndLiveResize:, so without this the layout keeps the
+// old size and clicks stop matching what's drawn
+- (void)windowDidResize:(NSNotification *)notification {
+	NSWindow *window = notification.object;
+	if (window.inLiveResize) return;
 	[super windowResized:notification];
 }
 
