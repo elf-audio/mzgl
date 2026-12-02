@@ -8,6 +8,11 @@
 #include <functional>
 #include <vector>
 
+// Dialogs run in the mzgl-dialog-helper process unless this has been called. Only
+// for an app that owns its process and has called gtk_init() itself - never a
+// plug-in, where starting GTK takes the host's GDK events away (linuxUtil.cpp).
+void linuxDialogsUseInProcessGtk();
+
 void linuxSaveFileDialog(std::string msg,
 						 std::string defaultFileName,
 						 std::function<void(std::string, bool)> completionCallback);

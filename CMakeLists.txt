@@ -468,6 +468,7 @@ if(LINUX)
     APPEND MZGL_SOURCES
     # lib/mzgl/app/linux/mainLinux.cpp
     lib/mzgl/util/linuxUtil.cpp
+    lib/mzgl/util/linuxGtkDialogs.cpp
     lib/mzgl/util/util_linux.cpp
     lib/mzgl/app/web/LinuxWebView.cpp
   )
