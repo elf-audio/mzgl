@@ -33,6 +33,33 @@ include(${MZGL_PLUGIN_MZGL_ROOT}/cmake/GraphicsBackend.cmake)
 # shared bits
 # ---------------------------------------------------------------------------
 
+# mzgl_plugin_bundle_dialog_helper(<target> <dest_dir>) - Linux: build
+# mzgl-dialog-helper (once per project) and copy it into <dest_dir> of the
+# plugin, where lib/mzgl/util/linuxUtil.cpp looks for it: next to a VST3's .so,
+# or in <name>.clap.res/ for a CLAP. A plugin shows its native dialogs (file
+# and folder choosers, alerts) through this executable because starting GTK
+# inside the host breaks hosts that use GDK without it, REAPER for one - see
+# linuxUtil.cpp. Call it before any POST_BUILD step that copies the plugin out.
+function(mzgl_plugin_bundle_dialog_helper target dest_dir)
+  if(NOT TARGET mzgl-dialog-helper)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(MZGL_DIALOG_HELPER_GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
+    add_executable(
+      mzgl-dialog-helper EXCLUDE_FROM_ALL
+      ${MZGL_PLUGIN_MZGL_ROOT}/lib/mzgl/util/linuxDialogHelper.cpp
+      ${MZGL_PLUGIN_MZGL_ROOT}/lib/mzgl/util/linuxGtkDialogs.cpp)
+    target_link_libraries(mzgl-dialog-helper PRIVATE PkgConfig::MZGL_DIALOG_HELPER_GTK)
+    set_target_properties(mzgl-dialog-helper PROPERTIES
+      RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/mzgl-dialog-helper")
+  endif()
+  add_dependencies(${target} mzgl-dialog-helper)
+  add_custom_command(
+    TARGET ${target} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${dest_dir}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:mzgl-dialog-helper>" "${dest_dir}/"
+    COMMENT "[${target}] bundling mzgl-dialog-helper")
+endfunction()
+
 # AudioComponents.version is a packed 0xMMmmpp integer (1.6.0 -> 0x10600).
 function(mzgl_au_packed_version out_var version)
   string(REPLACE "." ";" _parts "${version}")
@@ -272,6 +299,7 @@ function(mzgl_vst3_configure_bundle target)
       "LINKER:--exclude-libs,ALL")
     set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS
                  ${MZGL_PLUGIN_RESOURCE_DIR}/vst3-linux.version)
+    mzgl_plugin_bundle_dialog_helper(${target} "${_bundle_dir}/Contents/${_arch_dir}")
     if(ARG_DATA_DIR)
       string(REPLACE ";" "\;" _subdirs "${ARG_DATA_SUBDIRS}")
       add_custom_command(
@@ -427,6 +455,7 @@ function(mzgl_add_clap_plugin target)
     "LINKER:--exclude-libs,ALL")
   set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS
                ${MZGL_PLUGIN_RESOURCE_DIR}/clap-linux.version)
+  mzgl_plugin_bundle_dialog_helper(${target} "${_resources_dir}")
 
   if(ARG_DATA_DIR)
     string(REPLACE ";" "\;" _subdirs "${ARG_DATA_SUBDIRS}")

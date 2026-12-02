@@ -20,6 +20,7 @@ processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 
 #ifdef __linux__ /////////////////////////////////////////////
 #	include <gtk/gtk.h>
+#	include "../../util/linuxUtil.h" // by path: projects using mzgl can have a linuxUtil.h of their own
 #endif // __linux__ //////////////////////////////////////////
 
 #include "GLFWAppRunner.h"
@@ -487,6 +488,7 @@ void GLFWAppRunner::run(int argc, char *argv[]) {
 
 #ifdef __linux__
 	gtk_init(&argc, &argv);
+	linuxDialogsUseInProcessGtk(); // our own process, so dialogs needn't go through mzgl-dialog-helper
 #endif
 
 	if (argc > 0) {
