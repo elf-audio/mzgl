@@ -244,7 +244,8 @@ int nsEventToKey(NSEvent *evt) {
 		std::string s	= chars ? std::string([chars UTF8String]) : std::string();
 		unichar first	= [chars length] > 0 ? [chars characterAtIndex:0] : 0;
 		const bool cmd	= (event.modifierFlags & NSEventModifierFlagCommand) != 0;
-		eventDispatcher->app->main.runOnMainThread(true, [self, s, first, cmd]() {
+		const bool shift = (event.modifierFlags & NSEventModifierFlagShift) != 0;
+		eventDispatcher->app->main.runOnMainThread(true, [self, s, first, cmd, shift]() {
 			using CaretMove = TextInputReceiver::CaretMove;
 			Graphics &g		= eventDispatcher->app->g;
 			if (g.textInputReceiver == nullptr) return;
@@ -252,17 +253,23 @@ int nsEventToKey(NSEvent *evt) {
 			// private-use function-key range (0xF700-0xF8FF). They are editing
 			// keys, never text.
 			if (first >= 0xF700 && first <= 0xF8FF) {
+				// shift extends the selection
 				if (first == NSLeftArrowFunctionKey) {
-					eventDispatcher->textMoveCaret(cmd ? CaretMove::Start : CaretMove::Left);
+					eventDispatcher->textMoveCaret(cmd ? CaretMove::Start : CaretMove::Left, shift);
 				} else if (first == NSRightArrowFunctionKey) {
-					eventDispatcher->textMoveCaret(cmd ? CaretMove::End : CaretMove::Right);
+					eventDispatcher->textMoveCaret(cmd ? CaretMove::End : CaretMove::Right, shift);
 				} else if (first == NSHomeFunctionKey || first == NSUpArrowFunctionKey) {
-					eventDispatcher->textMoveCaret(CaretMove::Start);
+					eventDispatcher->textMoveCaret(CaretMove::Start, shift);
 				} else if (first == NSEndFunctionKey || first == NSDownArrowFunctionKey) {
-					eventDispatcher->textMoveCaret(CaretMove::End);
+					eventDispatcher->textMoveCaret(CaretMove::End, shift);
 				} else if (first == NSDeleteFunctionKey) {
 					eventDispatcher->textDeleteForward();
 				}
+				return;
+			}
+			// cmd-A/C/X/V edit; any other cmd combination is a shortcut, not text
+			if (cmd) {
+				if (s.size() == 1) eventDispatcher->textShortcut(s[0]);
 				return;
 			}
 			if (first == 8 || first == 127) { // backspace / delete
