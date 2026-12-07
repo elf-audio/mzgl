@@ -75,9 +75,13 @@ public:
 	void textDeleteForward() {
 		if (app->g.textInputReceiver) app->g.textInputReceiver->deleteForward();
 	}
+	void textTab(bool backwards) {
+		if (app->g.textInputReceiver) app->g.textInputReceiver->onTextTab(backwards);
+	}
 	// Arrow keys while a text field is focused: left/right move its caret, and
 	// up/down are swallowed too so they can't drive whatever list sits behind
-	// the field. Returns true if the key was consumed and must not be dispatched.
+	// the field. Tab goes to the field as well, so a form can move focus.
+	// Returns true if the key was consumed and must not be dispatched.
 	bool textKeyDown(int key) {
 		if (app->g.textInputReceiver == nullptr) return false;
 		switch (key) {
@@ -85,6 +89,8 @@ public:
 			case MZ_KEY_RIGHT: textMoveCaret(TextInputReceiver::CaretMove::Right); return true;
 			case MZ_KEY_UP:
 			case MZ_KEY_DOWN: return true;
+			case MZ_KEY_TAB: textTab(false); return true;
+			case MZ_KEY_SHIFT_TAB: textTab(true); return true;
 			default: return false;
 		}
 	}

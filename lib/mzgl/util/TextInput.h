@@ -39,6 +39,11 @@ public:
 	// Return / Enter / done pressed on the keyboard.
 	virtual void onTextDone() {}
 
+	// Tab (or shift-tab, backwards == true) pressed on a hardware keyboard. A
+	// receiver that sits in a form moves focus to its neighbour here; the
+	// default swallows the key.
+	virtual void onTextTab(bool backwards) {}
+
 	// Hint shown when empty (forwarded to native fields where applicable).
 	virtual std::string getPlaceholder() const { return ""; }
 };
