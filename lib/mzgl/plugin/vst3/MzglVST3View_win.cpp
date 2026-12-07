@@ -619,6 +619,10 @@ namespace mzglvst {
 																	  : TextInputReceiver::CaretMove::End);
 						return 0;
 					}
+					if (wParam == VK_TAB) {
+						I.dispatcher->textTab(GetKeyState(VK_SHIFT) < 0);
+						return 0;
+					}
 					if (I.dispatcher->textKeyDown(vkToMzglKey(wParam))) return 0;
 					if (wParam == VK_RETURN) {
 						I.dispatcher->textDone();

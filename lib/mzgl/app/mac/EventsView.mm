@@ -267,6 +267,8 @@ int nsEventToKey(NSEvent *evt) {
 			}
 			if (first == 8 || first == 127) { // backspace / delete
 				eventDispatcher->textBackspace();
+			} else if (first == NSTabCharacter || first == NSBackTabCharacter) { // shift-tab is a back-tab
+				eventDispatcher->textTab(first == NSBackTabCharacter);
 			} else if (first == 13 || first == 10 || first == 3) { // return / newline / enter
 				eventDispatcher->textDone();
 			} else if (first == 27) { // escape

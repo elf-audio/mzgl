@@ -195,6 +195,10 @@ static void key_callback(GLFWwindow *window, int key, int scancode, int action, 
 												   : TextInputReceiver::CaretMove::End);
 			return;
 		}
+		if (key == GLFW_KEY_TAB) {
+			ed->textTab((mods & GLFW_MOD_SHIFT) != 0);
+			return;
+		}
 		if (ed->textKeyDown(convertGlfwKeyToMzgl(key))) return;
 		if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) {
 			ed->textDone();
