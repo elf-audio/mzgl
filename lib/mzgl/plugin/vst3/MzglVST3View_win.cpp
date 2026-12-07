@@ -614,12 +614,22 @@ namespace mzglvst {
 						I.dispatcher->textDeleteForward();
 						return 0;
 					}
+					const bool shift = GetKeyState(VK_SHIFT) < 0;
 					if (wParam == VK_HOME || wParam == VK_END) {
 						I.dispatcher->textMoveCaret(wParam == VK_HOME ? TextInputReceiver::CaretMove::Start
-																	  : TextInputReceiver::CaretMove::End);
+																	  : TextInputReceiver::CaretMove::End,
+													shift);
 						return 0;
 					}
-					if (I.dispatcher->textKeyDown(vkToMzglKey(wParam))) return 0;
+					if (wParam == VK_TAB) {
+						I.dispatcher->textTab(shift);
+						return 0;
+					}
+					// ctrl + A/C/X/V; the letter virtual-key codes are their ASCII capitals
+					if (GetKeyState(VK_CONTROL) < 0 && wParam >= 'A' && wParam <= 'Z') {
+						if (I.dispatcher->textShortcut((int) wParam)) return 0;
+					}
+					if (I.dispatcher->textKeyDown(vkToMzglKey(wParam), shift)) return 0;
 					if (wParam == VK_RETURN) {
 						I.dispatcher->textDone();
 						return 0;

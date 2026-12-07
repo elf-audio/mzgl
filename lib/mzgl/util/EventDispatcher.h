@@ -69,22 +69,50 @@ public:
 	void textDone() {
 		if (app->g.textInputReceiver) app->g.textInputReceiver->onTextDone();
 	}
-	void textMoveCaret(TextInputReceiver::CaretMove move) {
-		if (app->g.textInputReceiver) app->g.textInputReceiver->moveCaret(move);
+	void textMoveCaret(TextInputReceiver::CaretMove move, bool selecting = false) {
+		if (app->g.textInputReceiver == nullptr) return;
+		if (selecting) app->g.textInputReceiver->moveCaretSelecting(move);
+		else app->g.textInputReceiver->moveCaret(move);
+	}
+	void textEditCommand(TextInputReceiver::EditCommand command) {
+		if (app->g.textInputReceiver) app->g.textInputReceiver->editCommand(command);
+	}
+	// A letter key with cmd/ctrl held while a text field is focused. Returns
+	// true if it was one of the field's editing shortcuts.
+	bool textShortcut(int letter) {
+		if (app->g.textInputReceiver == nullptr) return false;
+		using EditCommand = TextInputReceiver::EditCommand;
+		switch (letter) {
+			case 'a':
+			case 'A': textEditCommand(EditCommand::SelectAll); return true;
+			case 'c':
+			case 'C': textEditCommand(EditCommand::Copy); return true;
+			case 'x':
+			case 'X': textEditCommand(EditCommand::Cut); return true;
+			case 'v':
+			case 'V': textEditCommand(EditCommand::Paste); return true;
+			default: return false;
+		}
 	}
 	void textDeleteForward() {
 		if (app->g.textInputReceiver) app->g.textInputReceiver->deleteForward();
 	}
+	void textTab(bool backwards) {
+		if (app->g.textInputReceiver) app->g.textInputReceiver->onTextTab(backwards);
+	}
 	// Arrow keys while a text field is focused: left/right move its caret, and
 	// up/down are swallowed too so they can't drive whatever list sits behind
-	// the field. Returns true if the key was consumed and must not be dispatched.
-	bool textKeyDown(int key) {
+	// the field. Tab goes to the field as well, so a form can move focus.
+	// Returns true if the key was consumed and must not be dispatched.
+	bool textKeyDown(int key, bool shift = false) {
 		if (app->g.textInputReceiver == nullptr) return false;
 		switch (key) {
-			case MZ_KEY_LEFT: textMoveCaret(TextInputReceiver::CaretMove::Left); return true;
-			case MZ_KEY_RIGHT: textMoveCaret(TextInputReceiver::CaretMove::Right); return true;
+			case MZ_KEY_LEFT: textMoveCaret(TextInputReceiver::CaretMove::Left, shift); return true;
+			case MZ_KEY_RIGHT: textMoveCaret(TextInputReceiver::CaretMove::Right, shift); return true;
 			case MZ_KEY_UP:
 			case MZ_KEY_DOWN: return true;
+			case MZ_KEY_TAB: textTab(false); return true;
+			case MZ_KEY_SHIFT_TAB: textTab(true); return true;
 			default: return false;
 		}
 	}

@@ -36,8 +36,22 @@ public:
 	virtual void moveCaret(CaretMove move) {}
 	virtual void deleteForward() {}
 
+	// The same caret keys with shift held: the caret moves, the other end of
+	// the selection stays put. A receiver without selection just moves.
+	virtual void moveCaretSelecting(CaretMove move) { moveCaret(move); }
+
+	// Cmd/ctrl + A, C, X, V on a hardware keyboard. (iOS/Android have their
+	// native text buffer and its own menus for these.)
+	enum class EditCommand { SelectAll, Copy, Cut, Paste };
+	virtual void editCommand(EditCommand command) {}
+
 	// Return / Enter / done pressed on the keyboard.
 	virtual void onTextDone() {}
+
+	// Tab (or shift-tab, backwards == true) pressed on a hardware keyboard. A
+	// receiver that sits in a form moves focus to its neighbour here; the
+	// default swallows the key.
+	virtual void onTextTab(bool backwards) {}
 
 	// Hint shown when empty (forwarded to native fields where applicable).
 	virtual std::string getPlaceholder() const { return ""; }
