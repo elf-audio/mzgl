@@ -190,16 +190,22 @@ static void key_callback(GLFWwindow *window, int key, int scancode, int action, 
 			ed->textDeleteForward();
 			return;
 		}
+		const bool shift = (mods & GLFW_MOD_SHIFT) != 0;
 		if (key == GLFW_KEY_HOME || key == GLFW_KEY_END) {
 			ed->textMoveCaret(key == GLFW_KEY_HOME ? TextInputReceiver::CaretMove::Start
-												   : TextInputReceiver::CaretMove::End);
+												   : TextInputReceiver::CaretMove::End,
+							  shift);
 			return;
 		}
 		if (key == GLFW_KEY_TAB) {
-			ed->textTab((mods & GLFW_MOD_SHIFT) != 0);
+			ed->textTab(shift);
 			return;
 		}
-		if (ed->textKeyDown(convertGlfwKeyToMzgl(key))) return;
+		// ctrl (cmd on a mac) + A/C/X/V; GLFW's letter key codes are their ASCII capitals
+		if ((mods & (GLFW_MOD_CONTROL | GLFW_MOD_SUPER)) != 0 && key >= GLFW_KEY_A && key <= GLFW_KEY_Z) {
+			if (ed->textShortcut(key)) return;
+		}
+		if (ed->textKeyDown(convertGlfwKeyToMzgl(key), shift)) return;
 		if (key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) {
 			ed->textDone();
 			return;
