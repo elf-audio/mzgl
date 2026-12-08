@@ -15,7 +15,6 @@ public:
 	}
 	void draw() override {
 		if (mousedOverName.empty()) return;
-		sendToFront();
 		ScopedAlphaBlend b(g, true);
 		g.setColor(1);
 
