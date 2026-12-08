@@ -10,6 +10,7 @@
 #include "stringUtil.h"
 #include "log.h"
 #include "mzAssert.h"
+#include <typeinfo>
 
 #ifndef MZGL_LAYER_HIERARCHY_CHECKS
 #	define MZGL_LAYER_HIERARCHY_CHECKS 0
@@ -54,11 +55,21 @@ static inline void checkMutatedOnDrawThread(const char *, const Layer *, const L
 
 #ifdef DEBUG
 void Layer::assertNotIterating(const char *operation) {
+	childrenChanges++;
 	if (iteratingDepth > 0) {
-		Log::e() << "Layer '" << name << "': " << operation
+		Log::e() << "Layer " << typeid(*this).name() << " '" << name << "': " << operation
 				 << " called while iterating children! This will invalidate iterators.";
 		mzAssert(false, "Layer tree modified while iterating children");
 	}
+}
+
+bool Layer::childrenChangedSince(int changesBefore, const char *walk, const Layer *child) {
+	if (childrenChanges == changesBefore) return false;
+	Log::e() << "Layer " << typeid(*this).name() << " '" << name << "': its children were changed during " << walk
+			 << " by " << typeid(*child).name() << " '" << child->name
+			 << "' (or something under it), which then didn't handle the event. The walk can't safely go on.";
+	mzAssert(false, "Layer tree modified by a child that then didn't handle the event");
+	return true;
 }
 #endif
 
@@ -250,7 +261,7 @@ Layer *Layer::addChild(Layer *layer) {
 
 	mzAssert(layer != this, "Can't add a layer to itself");
 #ifdef DEBUG
-	//	assertNotIterating("addChild");
+	assertNotIterating("addChild");
 	for (auto *c: children) {
 		mzAssert(c != layer, "Can't add a layer to the same parent twice");
 	}
@@ -270,12 +281,12 @@ bool Layer::removeFromParent() {
 }
 
 bool Layer::removeChild(Layer *layer) {
-#ifdef DEBUG
-//	assertNotIterating("removeChild");
-#endif
 	checkMutatedOnDrawThread("removeChild", this, layer);
 	for (int i = 0; i < children.size(); i++) {
 		if (children[i] == layer) {
+#ifdef DEBUG
+			assertNotIterating("removeChild");
+#endif
 			children[i]->parent = nullptr;
 			children.erase(children.begin() + i);
 			return true;
@@ -303,12 +314,15 @@ bool Layer::_mouseScrolled(float x, float y, float scrollX, float scrollY) {
 
 	{
 #ifdef DEBUG
-		ScopedIterationGuard guard(*this);
+		const int changesBefore = childrenChanges;
 #endif
 		for (auto it = children.rbegin(); it != children.rend(); it++) {
 			if ((*it)->_mouseScrolled(xx, yy, scrollX, scrollY)) {
 				return true;
 			}
+#ifdef DEBUG
+			if (childrenChangedSince(changesBefore, "_mouseScrolled", *it)) break;
+#endif
 		}
 	}
 
@@ -331,12 +345,15 @@ bool Layer::_mouseZoomed(float x, float y, float zoom) {
 
 	{
 #ifdef DEBUG
-		ScopedIterationGuard guard(*this);
+		const int changesBefore = childrenChanges;
 #endif
 		for (auto it = children.rbegin(); it != children.rend(); it++) {
 			if ((*it)->_mouseZoomed(xx, yy, zoom)) {
 				return true;
 			}
+#ifdef DEBUG
+			if (childrenChangedSince(changesBefore, "_mouseZoomed", *it)) break;
+#endif
 		}
 	}
 
@@ -405,12 +422,15 @@ bool Layer::_touchDown(float x, float y, int id) {
 
 	{
 #ifdef DEBUG
-		ScopedIterationGuard guard(*this);
+		const int changesBefore = childrenChanges;
 #endif
 		for (auto it = children.rbegin(); it != children.rend(); it++) {
 			if ((*it)->_touchDown(xx, yy, id)) {
 				return true;
 			}
+#ifdef DEBUG
+			if (childrenChangedSince(changesBefore, "_touchDown", *it)) break;
+#endif
 		}
 	}
 
@@ -422,9 +442,6 @@ bool Layer::_touchDown(float x, float y, int id) {
 }
 
 void Layer::sendToBack(Layer *child) {
-#ifdef DEBUG
-	if (child != nullptr) assertNotIterating("sendToBack");
-#endif
 	if (child == nullptr) {
 		Layer *parent = this->getParent();
 		if (parent != nullptr) {
@@ -433,6 +450,9 @@ void Layer::sendToBack(Layer *child) {
 	} else {
 		if (children.size() == 0) return;
 		if (children[0] == child) return;
+#ifdef DEBUG
+		assertNotIterating("sendToBack");
+#endif
 		for (int i = 0; i < children.size(); i++) {
 			if (children[i] == child) {
 				children.erase(children.begin() + i);
@@ -445,9 +465,6 @@ void Layer::sendToBack(Layer *child) {
 }
 
 void Layer::sendToFront(Layer *child) {
-#ifdef DEBUG
-//	if (child != nullptr) assertNotIterating("sendToFront");
-#endif
 	if (child == nullptr) {
 		Layer *p = this->getParent();
 		if (p != nullptr) {
@@ -456,6 +473,9 @@ void Layer::sendToFront(Layer *child) {
 	} else {
 		if (children.size() == 0) return;
 		if (children.back() == child) return;
+#ifdef DEBUG
+		assertNotIterating("sendToFront");
+#endif
 		for (int i = 0; i < children.size(); i++) {
 			if (children[i] == child) {
 				children.erase(children.begin() + i);
@@ -610,7 +630,7 @@ void Layer::transferFocus(Layer *fromLayer, Layer *toLayer) {
 
 void Layer::clear() {
 #ifdef DEBUG
-	assertNotIterating("clear");
+	if (!children.empty()) assertNotIterating("clear");
 #endif
 	if (!g.focusedLayers.empty()) {
 		for (auto *ch: children) {
@@ -718,12 +738,15 @@ bool Layer::_keyDown(int key) {
 
 	{
 #ifdef DEBUG
-		ScopedIterationGuard guard(*this);
+		const int changesBefore = childrenChanges;
 #endif
 		for (auto it = children.rbegin(); it != children.rend(); it++) {
 			if ((*it)->_keyDown(key)) {
 				return true;
 			}
+#ifdef DEBUG
+			if (childrenChangedSince(changesBefore, "_keyDown", *it)) break;
+#endif
 		}
 	}
 

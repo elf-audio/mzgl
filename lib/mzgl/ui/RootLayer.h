@@ -20,7 +20,12 @@ public:
 	void setDebugOverlayCallback(const std::function<void(std::string, std::string)> &callback) {
 		debugOverlay->onLayerChanged = callback;
 	}
-	void enableDebug(bool debug) { debugOverlay->interactive = debugOverlay->visible = debug; }
+	void enableDebug(bool debug) {
+		debugOverlay->interactive = debugOverlay->visible = debug;
+		// above everything that is there now. It used to raise itself from its draw(), which
+		// reordered our children while we were drawing them
+		if (debug) debugOverlay->sendToFront();
+	}
 	bool isDebugging() { return debugOverlay->visible; }
 	virtual ~RootLayer() {}
 

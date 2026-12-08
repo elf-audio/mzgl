@@ -200,8 +200,21 @@ private:
 	std::vector<Layer *> children;
 
 #ifdef DEBUG
+	// Debug checks that a layer's children aren't changed (added to, removed from, reordered,
+	// cleared) while it is walking them, which leaves the walk on a list that may have moved.
+	//
+	// Two kinds of walk:
+	// - draw, layout and touchOver visit every child whatever happens. No change is safe during
+	//   one, so the change itself asserts (assertNotIterating), with the culprit on the stack.
+	// - touchDown, keyDown and the mouse wheel stop at the first child that handles the event.
+	//   Changing the children and then returning true is fine and common (a button that opens a
+	//   modal), so those walks only assert when a child changed them and then said it had NOT
+	//   handled the event (childrenChangedSince): the walk would have carried on.
 	int iteratingDepth = 0;
 	void assertNotIterating(const char *operation);
+	// bumped by everything that changes `children`
+	int childrenChanges = 0;
+	[[nodiscard]] bool childrenChangedSince(int changesBefore, const char *walk, const Layer *child);
 
 	struct ScopedIterationGuard {
 		Layer &layer;
