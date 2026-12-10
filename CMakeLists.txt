@@ -862,6 +862,34 @@ if(NOT ANDROID AND NOT WIN32 AND NOT APPLE)
 endif()
 if(WIN32)
   mzgl_print_in_blue("[SUBMODULE] -> Adding submodule lib/PortAudio")
+
+  # Pinned ASIO SDK. Left to itself PortAudio downloads whatever Steinberg serves
+  # at steinberg.net/asiosdk right now, so a new SDK release breaks the build
+  # overnight (2.3.5 made its includes relative to the SDK root, which
+  # PortAudio's FindASIO doesn't add). Defining ASIO::host here means PortAudio's
+  # FindASIO and its own download never kick in. The SDK licence allows
+  # downloading it from Steinberg but not redistributing it, so it can't be
+  # vendored. To move to a newer SDK, change the URL and hash together.
+  if(NOT TARGET ASIO::host)
+    mzgl_print_in_yellow("[CPM] -> Adding package ASIO SDK 2.3.5")
+    cpmaddpackage(
+      NAME asiosdk
+      URL https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.5_2026-12-10.zip
+      URL_HASH SHA256=ef5c3d2d6ce0ee83adfd90dad9fc1c77a7e0e82e46218312ff610919503d8da6
+      DOWNLOAD_ONLY YES)
+    add_library(ASIO::host INTERFACE IMPORTED)
+    target_sources(ASIO::host INTERFACE
+      "${asiosdk_SOURCE_DIR}/common/asio.cpp"
+      "${asiosdk_SOURCE_DIR}/host/asiodrivers.cpp"
+      "${asiosdk_SOURCE_DIR}/host/pc/asiolist.cpp")
+    target_include_directories(ASIO::host INTERFACE
+      "${asiosdk_SOURCE_DIR}"
+      "${asiosdk_SOURCE_DIR}/common"
+      "${asiosdk_SOURCE_DIR}/host"
+      "${asiosdk_SOURCE_DIR}/host/pc")
+    target_link_libraries(ASIO::host INTERFACE ole32 uuid)
+  endif()
+
   mzgl_save_cmake_log_level()
   set(PA_USE_ASIO ON CACHE BOOL "Enable PortAudio ASIO support" FORCE)
   # See note above: silence PortAudio's pre-3.10 cmake_minimum_required warning.
