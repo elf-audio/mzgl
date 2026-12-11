@@ -865,17 +865,20 @@ if(WIN32)
 
   # Pinned ASIO SDK. Left to itself PortAudio downloads whatever Steinberg serves
   # at steinberg.net/asiosdk right now, so a new SDK release breaks the build
-  # overnight (2.3.5 made its includes relative to the SDK root, which
-  # PortAudio's FindASIO doesn't add). Defining ASIO::host here means PortAudio's
-  # FindASIO and its own download never kick in. The SDK licence allows
-  # downloading it from Steinberg but not redistributing it, so it can't be
-  # vendored. To move to a newer SDK, change the URL and hash together.
+  # overnight. Defining ASIO::host here means PortAudio's FindASIO and its own
+  # download never kick in. The SDK licence allows downloading it from Steinberg
+  # but not redistributing it, so it can't be vendored. To move to a newer SDK,
+  # change the URL and hash together.
+  #
+  # Stuck on 2.3.4: 2.3.5 (2026-12-10) changed the API from long to ASIOInt32
+  # (int32_t), which our PortAudio's pa_asio.cpp doesn't compile against, and
+  # made its includes relative to the SDK root (hence the root include dir).
   if(NOT TARGET ASIO::host)
-    mzgl_print_in_yellow("[CPM] -> Adding package ASIO SDK 2.3.5")
+    mzgl_print_in_yellow("[CPM] -> Adding package ASIO SDK 2.3.4")
     cpmaddpackage(
       NAME asiosdk
-      URL https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.5_2026-12-10.zip
-      URL_HASH SHA256=ef5c3d2d6ce0ee83adfd90dad9fc1c77a7e0e82e46218312ff610919503d8da6
+      URL https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip
+      URL_HASH SHA256=d5ebf0c20dd2c5f43771fd0c1418f4b361bf52434ee670097cfa6b3a335e2eca
       DOWNLOAD_ONLY YES)
     add_library(ASIO::host INTERFACE IMPORTED)
     target_sources(ASIO::host INTERFACE
