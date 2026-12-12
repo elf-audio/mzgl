@@ -26,6 +26,9 @@ public:
 	// only for row types that are deletable
 	std::function<void(std::shared_ptr<ScrollingListItem>)> itemDeleted;
 	void setItems(const std::vector<std::shared_ptr<ScrollingListItem>> &items);
+	// The same list, read again (some rows may have changed): the views are remade but the list
+	// stays scrolled where it was, where setItems() goes back to the top.
+	void setItemsKeepingScroll(const std::vector<std::shared_ptr<ScrollingListItem>> &items);
 
 	// ---- search / filtering (datatype-agnostic) ----------------------------
 	// setItems() stores the full set; the visible rows are re-derived from the
@@ -97,6 +100,11 @@ private:
 	std::vector<std::shared_ptr<ScrollingListItem>> items; // currently visible (filtered)
 	std::string searchQuery;
 	void applyFilter(); // rebuild `items` from allItems + searchQuery, then relayout
+	void filterItems(); // just rebuild `items` from allItems + searchQuery
+	// the views showing are for `items`, in order (so a layout can keep them)
+	[[nodiscard]] bool viewsMatchItems();
+	// resize and restack the views showing, keeping them
+	void relayoutViews();
 	Layer *emptyMessageLayer = nullptr;
 	Drawer d;
 };
