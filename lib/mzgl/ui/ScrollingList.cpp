@@ -14,7 +14,14 @@ static bool containsCaseInsensitive(const std::string &haystack, const std::stri
 }
 
 void ScrollingList::doLayout() {
-	updateItems();
+	// A layout only resizes: the views stay. Remaking them all here ran every view's constructor
+	// again on each layout (three when a folder opened: a song's view read the song three times,
+	// and a folder of 3,000 files built 9,000 views).
+	if (viewsMatchItems()) {
+		relayoutViews();
+	} else {
+		updateItems();
+	}
 
 	vbo = nullptr;
 	if (emptyMessageLayer) {
@@ -46,6 +53,39 @@ void ScrollingList::setItems(const vector<shared_ptr<ScrollingListItem>> &items)
 	applyFilter();
 }
 
+void ScrollingList::setItemsKeepingScroll(const vector<shared_ptr<ScrollingListItem>> &items) {
+	const float scrolledTo = content->y;
+	allItems			   = items;
+	filterItems();
+	updateItems();
+	unselect();
+	// as far down as there still is list to show
+	const float lowest = std::min(topLimit(), height - content->height);
+	content->y		   = std::clamp(scrolledTo, lowest, topLimit());
+}
+
+bool ScrollingList::viewsMatchItems() {
+	if (content->getNumChildren() != static_cast<int>(items.size())) return false;
+	for (int i = 0; i < content->getNumChildren(); i++) {
+		auto *view = dynamic_cast<ScrollingListItemView *>(content->getChild(i));
+		if (view == nullptr || view->item != items[i]) return false;
+	}
+	return true;
+}
+
+void ScrollingList::relayoutViews() {
+	float y = 0;
+	for (int i = 0; i < content->getNumChildren(); i++) {
+		auto *a	  = static_cast<ScrollingListItemView *>(content->getChild(i));
+		a->width  = this->width;
+		a->height = a->hasCustomHeight() ? a->getCustomHeight() : itemHeight;
+		a->layoutSelfAndChildren();
+		a->y = y;
+		y	 = a->bottom();
+	}
+	if (!contentHeightExplicitlySet) content->height = y;
+}
+
 void ScrollingList::setSearchQuery(const std::string &query) {
 	if (searchQuery == query) return;
 	searchQuery = query;
@@ -53,6 +93,13 @@ void ScrollingList::setSearchQuery(const std::string &query) {
 }
 
 void ScrollingList::applyFilter() {
+	filterItems();
+	updateItems();
+	unselect();
+	content->y = topLimit(); // show results from the top
+}
+
+void ScrollingList::filterItems() {
 	if (searchQuery.empty() || !searchMatches) {
 		items = allItems;
 	} else {
@@ -61,9 +108,6 @@ void ScrollingList::applyFilter() {
 			if (searchMatches(item, searchQuery)) items.push_back(item);
 		}
 	}
-	updateItems();
-	unselect();
-	content->y = topLimit(); // show results from the top
 }
 
 void ScrollingList::setEmptyMessage(Layer *eml) {
