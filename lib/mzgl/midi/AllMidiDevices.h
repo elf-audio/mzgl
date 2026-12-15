@@ -56,9 +56,18 @@ public:
 	// builds a new list each call: for UI and setup, not per-message code
 	std::vector<std::shared_ptr<MidiDevice>> getConnectedMidiDevices() const;
 
+	// Offline only (online = false), for tests: a port comes or goes as a real one would.
+	// getConnectedMidiDevices() lists it from then on and the connection listeners hear it.
+	// Call from one thread.
+	void simulateConnected(const std::shared_ptr<MidiDevice> &device);
+	void simulateDisconnected(const std::shared_ptr<MidiDevice> &device);
+
 private:
 	const bool online;
 	std::shared_ptr<AllMidiDevicesImpl> impl;
+	// offline: the simulated ports and who hears about them
+	std::vector<std::shared_ptr<MidiDevice>> simulatedDevices;
+	std::vector<MidiConnectionListener *> simulatedConnectionListeners;
 };
 
 class ScopedMidiConnectionListener {
