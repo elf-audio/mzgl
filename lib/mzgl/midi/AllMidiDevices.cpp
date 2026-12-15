@@ -65,12 +65,16 @@ void AllMidiDevices::sendMessage(const MidiMessage &m) {
 void AllMidiDevices::addConnectionListener(MidiConnectionListener *listener) {
 	if (online) {
 		impl->addConnectionListener(listener);
+	} else {
+		simulatedConnectionListeners.push_back(listener);
 	}
 }
 
 void AllMidiDevices::removeConnectionListener(MidiConnectionListener *listener) {
 	if (online) {
 		impl->removeConnectionListener(listener);
+	} else {
+		std::erase(simulatedConnectionListeners, listener);
 	}
 }
 
@@ -79,7 +83,23 @@ std::vector<std::shared_ptr<MidiDevice>> AllMidiDevices::getConnectedMidiDevices
 		return impl->getConnectedMidiDevices();
 	}
 
-	return {};
+	return simulatedDevices;
+}
+
+void AllMidiDevices::simulateConnected(const std::shared_ptr<MidiDevice> &device) {
+	if (online) return;
+	simulatedDevices.push_back(device);
+	for (auto *listener: std::vector(simulatedConnectionListeners)) {
+		listener->midiDeviceConnected(device);
+	}
+}
+
+void AllMidiDevices::simulateDisconnected(const std::shared_ptr<MidiDevice> &device) {
+	if (online) return;
+	std::erase(simulatedDevices, device);
+	for (auto *listener: std::vector(simulatedConnectionListeners)) {
+		listener->midiDeviceDisconnected(device);
+	}
 }
 
 void AllMidiDevices::sendMessage(const std::shared_ptr<MidiDevice> &device,
