@@ -258,6 +258,9 @@ int nsEventToKey(NSEvent *evt) {
 					eventDispatcher->textMoveCaret(cmd ? CaretMove::Start : CaretMove::Left, shift);
 				} else if (first == NSRightArrowFunctionKey) {
 					eventDispatcher->textMoveCaret(cmd ? CaretMove::End : CaretMove::Right, shift);
+				} else if ((first == NSUpArrowFunctionKey || first == NSDownArrowFunctionKey) && !shift) {
+					// (the field's: start / end, or out of it, see onTextArrow)
+					g.textInputReceiver->onTextArrow(first == NSDownArrowFunctionKey);
 				} else if (first == NSHomeFunctionKey || first == NSUpArrowFunctionKey) {
 					eventDispatcher->textMoveCaret(CaretMove::Start, shift);
 				} else if (first == NSEndFunctionKey || first == NSDownArrowFunctionKey) {

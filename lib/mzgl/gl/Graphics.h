@@ -70,6 +70,10 @@ public:
 	int width			 = 0;
 	int height			 = 0;
 	float pixelScale	 = 2.f;
+	// How much of the bottom of the view the on-screen keyboard covers, in the same units as
+	// height; 0 when it is down, or not covering the view (a hardware keyboard, a floating iPad
+	// one). Set by the platform layer, on the main thread.
+	float keyboardHeight = 0;
 	double frameDelta	 = 1.0 / 60.0;
 	double currFrameTime = 0.0;
 	uint32_t frameNum	 = 0;

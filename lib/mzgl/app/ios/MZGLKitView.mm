@@ -8,6 +8,7 @@
 
 #import "MZGLKitView.h"
 #include "App.h"
+#include <algorithm>
 #include "EventDispatcher.h"
 #include "mzgl/util/TextInput.h"
 #include "mzgl/util/log.h"
@@ -321,6 +322,14 @@ int uikeyToMz(UIKey *key) {
     if (key.keyCode == UIKeyboardHIDUsageKeyboardDeleteOrBackspace) {
         return MZ_KEY_DELETE;
     }
+    // cmd and ctrl themselves, so the app can tell cmd-F from F (as on mac)
+    switch (key.keyCode) {
+        case UIKeyboardHIDUsageKeyboardLeftGUI:
+        case UIKeyboardHIDUsageKeyboardRightGUI: return MZ_KEY_CMD;
+        case UIKeyboardHIDUsageKeyboardLeftControl:
+        case UIKeyboardHIDUsageKeyboardRightControl: return MZ_KEY_CTRL;
+        default: break;
+    }
     NSString *ch = key.charactersIgnoringModifiers;
     if ([ch isEqualToString:UIKeyInputUpArrow]) {
         return MZ_KEY_UP;
@@ -390,6 +399,25 @@ static bool isHostedInAppExtension() {
     return self;
 }
 
+- (void)keyboardFrameWillChange:(NSNotification *)note {
+    if (self.window == nil) return;
+    CGRect end = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+    // (screen coordinates) into ours
+    CGRect keyboard = [self convertRect:end fromCoordinateSpace:self.window.screen.coordinateSpace];
+    CGFloat covered = 0;
+    // only a keyboard docked at the bottom covers us: a floating one (iPad) sits on top of
+    // whatever it is over, and one off the screen is down
+    const bool docked = CGRectGetMaxY(keyboard) >= CGRectGetMaxY(self.bounds) - 1;
+    if (docked && CGRectIntersectsRect(self.bounds, keyboard)) {
+        covered = CGRectGetMaxY(self.bounds) - CGRectGetMinY(keyboard);
+    }
+    app->g.keyboardHeight = static_cast<float>(std::max<CGFloat>(0, covered) * app->g.pixelScale);
+}
+
+- (void)keyboardWillHide:(NSNotification *)note {
+    app->g.keyboardHeight = 0;
+}
+
 - (void)setupTextInput {
     hiddenTextField = [[UITextField alloc] initWithFrame:CGRectMake(-100, -100, 1, 1)];
     hiddenTextField.delegate               = self;
@@ -402,6 +430,16 @@ static bool isHostedInAppExtension() {
     [hiddenTextField addTarget:self
                         action:@selector(textFieldChanged:)
               forControlEvents:UIControlEventEditingChanged];
+
+    // Graphics::keyboardHeight: how much of us the keyboard covers
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(keyboardFrameWillChange:)
+                                                 name:UIKeyboardWillChangeFrameNotification
+                                               object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(keyboardWillHide:)
+                                                 name:UIKeyboardWillHideNotification
+                                               object:nil];
 
     // Bridge Graphics::showKeyboard()/hideKeyboard() to the hidden field.
     __weak EventsView *weakSelf = self;
@@ -524,6 +562,23 @@ static bool isHostedInAppExtension() {
 }
 
 - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    // A text field is being typed into: a hardware keyboard's presses only become text if they
+    // carry on up the responder chain, so they're its, not the app's.
+    if (hiddenTextField.isFirstResponder) {
+        // except up / down, which a one-line field has no use for: the app's (onTextArrow)
+        if (@available(iOS 13.4, *)) {
+            for (UIPress *press in presses) {
+                if (press.key == nil) continue;
+                const int k = uikeyToMz(press.key);
+                if (k == MZ_KEY_UP || k == MZ_KEY_DOWN) {
+                    eventDispatcher->textKeyDown(k);
+                    return;
+                }
+            }
+        }
+        [super pressesBegan:presses withEvent:event];
+        return;
+    }
     bool handled = false;
     if (@available(iOS 13.4, *)) {
         for (UIPress *press in presses) {
@@ -563,7 +618,8 @@ static bool isHostedInAppExtension() {
                 if (k != -1) {
                     eventDispatcher->keyUp(k);
                 }
-                if ([self shouldCaptureKey:key mzKey:k]) handled = true;
+                // (and while typing, the text field hears it too: see pressesBegan)
+                if ([self shouldCaptureKey:key mzKey:k] && !hiddenTextField.isFirstResponder) handled = true;
             }
         }
     }
