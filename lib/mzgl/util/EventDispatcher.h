@@ -101,16 +101,16 @@ public:
 		if (app->g.textInputReceiver) app->g.textInputReceiver->onTextTab(backwards);
 	}
 	// Arrow keys while a text field is focused: left/right move its caret, and
-	// up/down are swallowed too so they can't drive whatever list sits behind
-	// the field. Tab goes to the field as well, so a form can move focus.
+	// up/down go to the field too (onTextArrow) so they can't drive whatever list
+	// sits behind it. Tab goes to the field as well, so a form can move focus.
 	// Returns true if the key was consumed and must not be dispatched.
 	bool textKeyDown(int key, bool shift = false) {
 		if (app->g.textInputReceiver == nullptr) return false;
 		switch (key) {
 			case MZ_KEY_LEFT: textMoveCaret(TextInputReceiver::CaretMove::Left, shift); return true;
 			case MZ_KEY_RIGHT: textMoveCaret(TextInputReceiver::CaretMove::Right, shift); return true;
-			case MZ_KEY_UP:
-			case MZ_KEY_DOWN: return true;
+			case MZ_KEY_UP: app->g.textInputReceiver->onTextArrow(false); return true;
+			case MZ_KEY_DOWN: app->g.textInputReceiver->onTextArrow(true); return true;
 			case MZ_KEY_TAB: textTab(false); return true;
 			case MZ_KEY_SHIFT_TAB: textTab(true); return true;
 			default: return false;

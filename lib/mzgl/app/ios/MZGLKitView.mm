@@ -554,6 +554,23 @@ static bool isHostedInAppExtension() {
 }
 
 - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    // A text field is being typed into: a hardware keyboard's presses only become text if they
+    // carry on up the responder chain, so they're its, not the app's.
+    if (hiddenTextField.isFirstResponder) {
+        // except up / down, which a one-line field has no use for: the app's (onTextArrow)
+        if (@available(iOS 13.4, *)) {
+            for (UIPress *press in presses) {
+                if (press.key == nil) continue;
+                const int k = uikeyToMz(press.key);
+                if (k == MZ_KEY_UP || k == MZ_KEY_DOWN) {
+                    eventDispatcher->textKeyDown(k);
+                    return;
+                }
+            }
+        }
+        [super pressesBegan:presses withEvent:event];
+        return;
+    }
     bool handled = false;
     if (@available(iOS 13.4, *)) {
         for (UIPress *press in presses) {
@@ -593,7 +610,8 @@ static bool isHostedInAppExtension() {
                 if (k != -1) {
                     eventDispatcher->keyUp(k);
                 }
-                if ([self shouldCaptureKey:key mzKey:k]) handled = true;
+                // (and while typing, the text field hears it too: see pressesBegan)
+                if ([self shouldCaptureKey:key mzKey:k] && !hiddenTextField.isFirstResponder) handled = true;
             }
         }
     }

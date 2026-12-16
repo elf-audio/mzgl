@@ -53,6 +53,11 @@ public:
 	// default swallows the key.
 	virtual void onTextTab(bool backwards) {}
 
+	// Up or down arrow on a hardware keyboard. A single-line field has nowhere to move the caret,
+	// so a receiver can take it as leaving for what's above / below (a search box's results); the
+	// default swallows the key.
+	virtual void onTextArrow(bool down) {}
+
 	// Hint shown when empty (forwarded to native fields where applicable).
 	virtual std::string getPlaceholder() const { return ""; }
 };
