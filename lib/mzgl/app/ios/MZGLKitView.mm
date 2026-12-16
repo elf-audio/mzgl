@@ -8,6 +8,7 @@
 
 #import "MZGLKitView.h"
 #include "App.h"
+#include <algorithm>
 #include "EventDispatcher.h"
 #include "mzgl/util/TextInput.h"
 #include "mzgl/util/log.h"
@@ -390,6 +391,25 @@ static bool isHostedInAppExtension() {
     return self;
 }
 
+- (void)keyboardFrameWillChange:(NSNotification *)note {
+    if (self.window == nil) return;
+    CGRect end = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+    // (screen coordinates) into ours
+    CGRect keyboard = [self convertRect:end fromCoordinateSpace:self.window.screen.coordinateSpace];
+    CGFloat covered = 0;
+    // only a keyboard docked at the bottom covers us: a floating one (iPad) sits on top of
+    // whatever it is over, and one off the screen is down
+    const bool docked = CGRectGetMaxY(keyboard) >= CGRectGetMaxY(self.bounds) - 1;
+    if (docked && CGRectIntersectsRect(self.bounds, keyboard)) {
+        covered = CGRectGetMaxY(self.bounds) - CGRectGetMinY(keyboard);
+    }
+    app->g.keyboardHeight = static_cast<float>(std::max<CGFloat>(0, covered) * app->g.pixelScale);
+}
+
+- (void)keyboardWillHide:(NSNotification *)note {
+    app->g.keyboardHeight = 0;
+}
+
 - (void)setupTextInput {
     hiddenTextField = [[UITextField alloc] initWithFrame:CGRectMake(-100, -100, 1, 1)];
     hiddenTextField.delegate               = self;
@@ -402,6 +422,16 @@ static bool isHostedInAppExtension() {
     [hiddenTextField addTarget:self
                         action:@selector(textFieldChanged:)
               forControlEvents:UIControlEventEditingChanged];
+
+    // Graphics::keyboardHeight: how much of us the keyboard covers
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(keyboardFrameWillChange:)
+                                                 name:UIKeyboardWillChangeFrameNotification
+                                               object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(keyboardWillHide:)
+                                                 name:UIKeyboardWillHideNotification
+                                               object:nil];
 
     // Bridge Graphics::showKeyboard()/hideKeyboard() to the hidden field.
     __weak EventsView *weakSelf = self;

@@ -885,6 +885,13 @@ JNIEXPORT void JNICALL Java_com_elf_MZGLActivity_keyboardDeleteBackward(JNIEnv *
 	});
 }
 
+// how much of the view the on-screen keyboard covers, in pixels (Graphics::keyboardHeight)
+JNIEXPORT void JNICALL Java_com_elf_MZGLActivity_keyboardHeightChanged(JNIEnv *, jobject, jint pixels) {
+	androidGetApp()->main.runOnMainThread([pixels]() {
+		if (auto app = androidGetApp()) app->g.keyboardHeight = static_cast<float>(pixels);
+	});
+}
+
 JNIEXPORT void JNICALL Java_com_elf_MZGLActivity_keyboardDone(JNIEnv *, jobject) {
 	androidGetApp()->main.runOnMainThread([]() {
 		auto app = androidGetApp();
