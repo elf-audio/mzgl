@@ -322,6 +322,14 @@ int uikeyToMz(UIKey *key) {
     if (key.keyCode == UIKeyboardHIDUsageKeyboardDeleteOrBackspace) {
         return MZ_KEY_DELETE;
     }
+    // cmd and ctrl themselves, so the app can tell cmd-F from F (as on mac)
+    switch (key.keyCode) {
+        case UIKeyboardHIDUsageKeyboardLeftGUI:
+        case UIKeyboardHIDUsageKeyboardRightGUI: return MZ_KEY_CMD;
+        case UIKeyboardHIDUsageKeyboardLeftControl:
+        case UIKeyboardHIDUsageKeyboardRightControl: return MZ_KEY_CTRL;
+        default: break;
+    }
     NSString *ch = key.charactersIgnoringModifiers;
     if ([ch isEqualToString:UIKeyInputUpArrow]) {
         return MZ_KEY_UP;
