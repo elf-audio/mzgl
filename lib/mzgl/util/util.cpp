@@ -787,11 +787,32 @@ fs::path findNewestSubdirectory(const fs::path &parentPath) {
 	return newestSubdirectory;
 }
 
+// Every --reset-documents-directory launch makes a fresh timestamped documents
+// dir and nothing else ever deletes them. On desktop the OS purges its temp dir,
+// but an iOS Simulator app container's tmp lives forever, so a CI machine's
+// simulator collected ~100GB of them in three weeks. Only day-old dirs go, so
+// another test instance that is running right now keeps its documents.
+static void removeStaleTestDocumentsDirectories(const fs::path &testDir) {
+	std::error_code ec;
+	const auto cutoff = fs::file_time_type::clock::now() - std::chrono::hours(24);
+
+	for (fs::directory_iterator it(testDir, ec), end; !ec && it != end; it.increment(ec)) {
+		std::error_code entryError;
+		if (!it->is_directory(entryError) || entryError) continue;
+
+		auto lastModified = fs::last_write_time(it->path(), entryError);
+		if (entryError || lastModified > cutoff) continue;
+
+		fs::remove_all(it->path(), entryError);
+	}
+}
+
 void updateDocumentsDirectory() {
 	fs::path testDir	  = fs::temp_directory_path() / "koala" / "unit-tests";
 	fs::path documentsDir = testDir;
 
 	if (hasCommandLineFlag("--reset-documents-directory")) {
+		removeStaleTestDocumentsDirectories(testDir);
 		documentsDir = testDir / filenameTimestampString();
 		if (fs::exists(documentsDir)) {
 			fs::remove_all(documentsDir);
