@@ -3,7 +3,42 @@
 #include <algorithm>
 #include <cmath>
 
+#include "mzgl_platform.h"
+
 namespace {
+	// scrollbar pill geometry
+	constexpr float kScrollbarWidth		   = 10.f;
+	constexpr float kScrollbarGrabbedExtra = 6.f; // how much fatter the pill gets when grabbed
+	constexpr float kScrollbarMinGrabH	   = 40.f; // desktop: keep the pill big enough to hit in long lists
+
+	// sits over the scrollbar pill and reports drags, in its parent's (the Scroller's) space
+	class ScrollbarGrabber : public Layer {
+	public:
+		std::function<void(float)> grabbed, dragged;
+		std::function<void()> released;
+		ScrollbarGrabber(Graphics &g)
+			: Layer(g, "scrollbar grabber") {
+			interactive = true;
+		}
+		bool touchDown(float x, float y, int id) override {
+			if (touchId != -1) return true;
+			touchId = id;
+			grabbed(y);
+			return true;
+		}
+		void touchMoved(float x, float y, int id) override {
+			if (id == touchId) dragged(y);
+		}
+		void touchUp(float x, float y, int id) override {
+			if (id != touchId) return;
+			touchId = -1;
+			released();
+		}
+
+	private:
+		int touchId = -1;
+	};
+
 	// UIKit "Normal" deceleration: 0.998 per ms.
 	constexpr float kDecelerationPerMs = 0.998f;
 	// Rubber-band constant. Higher = stronger resistance / lower asymptote (max overshoot = dim/c).
@@ -33,6 +68,28 @@ Scroller::Scroller(Graphics &g)
 	content		= new Layer(g, "content");
 	addChild(content);
 	clipToBounds = true;
+
+	if (scrollbarIsGrabbable()) {
+		auto *grabber	 = new ScrollbarGrabber(g);
+		grabber->visible = false;
+		// touch coords arrive in our local space; the pill maths is in our parent's
+		grabber->grabbed = [this](float ty) {
+			Rectf r;
+			if (!getScrollbarRect(r)) return;
+			scrollbarGrabbed	= true;
+			scrollbarGrabOffset = ty + y - r.y;
+			scrolling			= false;
+			revealSettling		= false;
+			contentVelocity.y	= 0.f;
+			velocitySamples.clear();
+		};
+		grabber->dragged = [this](float ty) {
+			if (scrollbarGrabbed) dragScrollbarTo(ty + y);
+		};
+		grabber->released = [this] { scrollbarGrabbed = false; };
+		scrollbarGrabber  = grabber;
+		addChild(grabber);
+	}
 }
 
 void Scroller::setPullToRevealHeader(Layer *header, float headerHeight) {
@@ -111,6 +168,14 @@ void Scroller::clear() {
 void Scroller::onUpdate() {
 	double dt = std::clamp(static_cast<double>(g.frameDelta), 0.0, kMaxDt);
 
+	updateScrollbarGrabber();
+	if (scrollbarGrabbed) {
+		scrollbarGrabAmt	 = std::min(1.0f, scrollbarGrabAmt + 0.2f);
+		scrollbarActivityAmt = std::min(1.0f, scrollbarActivityAmt + 0.1f);
+		return;
+	}
+	scrollbarGrabAmt = std::max(0.f, scrollbarGrabAmt - 0.1f);
+
 	if (scrolling) {
 		scrollbarActivityAmt = std::min(1.0f, scrollbarActivityAmt + 0.1f);
 		return;
@@ -177,38 +242,82 @@ void Scroller::drawSelfAndChildren() {
 		drawScrollbar();
 	}
 }
-void Scroller::drawScrollbar() {
-	if (content->height > height) {
-		g.fill();
-		ScopedAlphaBlend scpA(g, true);
-		if (scrollbarDims) {
-			g.setColor(1, 1, 1, 0.1 + 0.15 * scrollbarActivityAmt);
-		} else {
-			g.setColor(1, 1, 1, 0.25);
-		}
+bool Scroller::scrollbarIsGrabbable() {
+#if MZGL_IOS || MZGL_ANDROID
+	return false;
+#else
+	return true;
+#endif
+}
 
-		float a = content->y / (height - content->height);
-		//mapf(content->y, 0, height - content->height, 0, 1);
-		float squash = 1;
-		if (a > 1) {
-			squash = 2 - a;
-			a	   = 1;
-		} else if (a < 0) {
-			squash = 1 + a;
-			a	   = 0;
-		}
+bool Scroller::getScrollbarRect(Rectf &r) const {
+	if (content->height <= height) return false;
 
-		if (squash < 1) {
-			squash = 1 + tanh(squash - 1) * 0.5f;
-		}
-
-		float w		  = 10;
-		float padding = w;
-
-		float h	 = (height - padding * 2) * (height / content->height) * squash;
-		float yy = y + padding + (height - (padding * 2) - h) * a;
-		g.drawRoundedRect(Rectf(x + width - padding * 2, yy, w, h), w / 2);
+	float a = content->y / (height - content->height);
+	//mapf(content->y, 0, height - content->height, 0, 1);
+	float squash = 1;
+	if (a > 1) {
+		squash = 2 - a;
+		a	   = 1;
+	} else if (a < 0) {
+		squash = 1 + a;
+		a	   = 0;
 	}
+
+	if (squash < 1) {
+		squash = 1 + tanh(squash - 1) * 0.5f;
+	}
+
+	float padding = kScrollbarWidth;
+	float track	  = height - padding * 2;
+
+	float h = track * (height / content->height);
+	if (scrollbarIsGrabbable()) h = std::min(track, std::max(h, kScrollbarMinGrabH));
+	h *= squash;
+	float yy = y + padding + (track - h) * a;
+
+	// fattens about its centre line when grabbed
+	float w = kScrollbarWidth + kScrollbarGrabbedExtra * scrollbarGrabAmt;
+	r.set(x + width - padding * 1.5f - w * 0.5f, yy, w, h);
+	return true;
+}
+
+void Scroller::updateScrollbarGrabber() {
+	if (!scrollbarGrabber) return;
+	Rectf r;
+	bool show = drawingScrollbar && getScrollbarRect(r);
+	// while grabbed leave it be - the touch is focused on it
+	if (scrollbarGrabbed) return;
+	scrollbarGrabber->visible = show;
+	if (!show) return;
+	// generous: from a little left of the pill out to our right edge.
+	// (the pill rect is in our parent's space, children live in ours)
+	const float slop = 8.f;
+	float left		 = r.x - slop - x;
+	scrollbarGrabber->set(left, r.y - slop - y, width - left, r.height + slop * 2);
+}
+
+void Scroller::dragScrollbarTo(float touchY) {
+	Rectf r;
+	if (!getScrollbarRect(r)) return;
+	float padding = kScrollbarWidth;
+	float travel  = height - padding * 2 - r.height;
+	float a		  = travel > 0.f ? (touchY - scrollbarGrabOffset - (y + padding)) / travel : 0.f;
+	a			  = std::clamp(a, 0.f, 1.f);
+	// no rubber band here - the pill stops dead at the ends of its track
+	content->y		  = std::min(topLimit(), a * (height - content->height));
+	contentVelocity.y = 0.f;
+}
+
+void Scroller::drawScrollbar() {
+	Rectf r;
+	if (!getScrollbarRect(r)) return;
+	g.fill();
+	ScopedAlphaBlend scpA(g, true);
+	float alpha = scrollbarDims ? 0.1f + 0.15f * scrollbarActivityAmt : 0.25f;
+	alpha += 0.25f * scrollbarGrabAmt;
+	g.setColor(1, 1, 1, alpha);
+	g.drawRoundedRect(r, r.width / 2);
 }
 
 void Scroller::touchOver(float x, float y) {

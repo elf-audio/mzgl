@@ -68,6 +68,23 @@ protected:
 	virtual void onUpdate();
 
 	void drawScrollbar();
+
+	// ---- grabbable scrollbar (desktop only) ---------------------------------
+	// With a mouse the pill can be grabbed and dragged; on touch platforms it
+	// stays a passive indicator (far too thin for a finger).
+	static bool scrollbarIsGrabbable();
+	// where the pill is, in the same (parent) space as the touch coords.
+	// false if there is nothing to scroll.
+	bool getScrollbarRect(Rectf &r) const;
+	void dragScrollbarTo(float touchY);
+	void updateScrollbarGrabber(); // keep the grabber child sitting over the pill
+	// invisible interactive child over the pill. Added as a child so the layer
+	// system hands it the click before the content (rows are interactive and
+	// would otherwise swallow it). nullptr on touch platforms.
+	Layer *scrollbarGrabber	  = nullptr;
+	bool scrollbarGrabbed	  = false;
+	float scrollbarGrabOffset = 0.f; // touch y minus the pill's top, at grab time
+	float scrollbarGrabAmt	  = 0.f; // 0..1, eases in while grabbed - fattens the pill
 	Layer *content;
 	ScopedUpdater updater {g, [this] { onUpdate(); }};
 	bool scrolling = false;
