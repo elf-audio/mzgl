@@ -81,7 +81,7 @@ protected:
 	// invisible interactive child over the pill. Added as a child so the layer
 	// system hands it the click before the content (rows are interactive and
 	// would otherwise swallow it). nullptr on touch platforms.
-	Layer *scrollbarGrabber = nullptr;
+	Layer *scrollbarGrabber	  = nullptr;
 	bool scrollbarGrabbed	  = false;
 	float scrollbarGrabOffset = 0.f; // touch y minus the pill's top, at grab time
 	float scrollbarGrabAmt	  = 0.f; // 0..1, eases in while grabbed - fattens the pill
